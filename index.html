@@ -69,11 +69,12 @@ main section{margin-top:72px}main section:first-of-type{margin-top:0}
 .grid{columns:2;column-gap:14px}
 .tile{break-inside:avoid;margin-bottom:14px;position:relative;width:100%;padding:0;border:0;border-radius:16px;overflow:hidden;background:var(--card);cursor:pointer;display:block}
 .tile img,.tile video{width:100%;display:block;transition:transform .35s}
-.wide-row .tile{margin-bottom:0}
+.wide-row .tile{margin-bottom:14px}.wide-row .tile:last-child{margin-bottom:0}
 .tile .zv{position:absolute;top:12px;right:12px;z-index:1;font-size:13px;font-weight:700;padding:4px 10px;border-radius:999px;background:rgba(0,0,0,.6)}
 .wide-row{margin-top:0}
 .tile:hover img,.tile:hover video{transform:scale(1.04)}
 .tile::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 55%,rgba(0,0,0,.75))}
+.tile.lt::after{background:linear-gradient(transparent 40%,rgba(0,0,0,.88))}
 .tile .pl{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:54px;height:54px;border-radius:50%;background:rgba(0,0,0,.45);border:2px solid #fff;z-index:1}
 .tile .pl::after{content:"";position:absolute;left:21px;top:16px;border-left:16px solid #fff;border-top:10px solid transparent;border-bottom:10px solid transparent}
 .tile .cap{position:absolute;left:14px;right:14px;bottom:12px;z-index:1;text-align:left}
@@ -183,6 +184,7 @@ dialog::backdrop{background:rgba(0,0,0,.8);backdrop-filter:blur(6px)}
 .tags .lg{width:18px;height:18px;font-size:9px;border-radius:4px}
 #x{position:absolute;top:0;right:0;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:transparent;color:var(--ink);font-size:22px;cursor:pointer}
 dialog{max-height:96vh;overflow:auto}
+dialog.ls .mod{grid-template-columns:minmax(0,1fr)}dialog.ls .mv video{width:100%;height:auto;max-height:62vh;aspect-ratio:16/9}
 @media(max-width:700px){.mod{grid-template-columns:1fr;gap:12px;padding:12px}.mv video{width:100%;height:auto;max-height:54vh;object-fit:contain}.mi h4{margin-top:12px}.mi h3{font-size:19px}#x{position:fixed;top:12px;right:12px;z-index:5;background:#fff;color:#000;border:0;width:44px;height:44px}}
 </style>
 <dialog id="dlg"><div class="mod">
@@ -201,29 +203,40 @@ const works=[
  {v:"fitnes",t:"Kaj jesti, da boš izgubil 0,5 kg",s:"Fitnes · talking head",st:["Motion grafika","Talking head"],sw:["pr","ae"]},
  {v:"va",t:"Virtual assistant",s:"Oglas za storitev",st:["Motion grafika","Oglas"],sw:["pr","ae"]},
  {v:"creator",t:"Talking head z grafiko",s:"Content creator",st:["Motion grafika","Talking head"],sw:["pr","ae"]},
+ {v:"insider",h:1,t:"Insider knowledge",s:"Talking head · 3D grafika",st:["Motion grafika","Talking head","3D"],sw:["cl"]},
+ {v:"actlocal",p:"actlocal_tile",h:1,lt:1,ls:1,t:"Actlocal",s:"SaaS motion grafika · lokalni marketing",st:["Motion design","3D","Sound design"],sw:["cl"],w:1},
  {v:"app",t:"Naročanje v aplikaciji",s:"Motion design · koncept",st:["Motion design"],sw:["ae"],w:1}
 ];
 const grid=document.getElementById("grid");
-const tileH=(w,i)=>`<button type="button" class="tile" data-i="${i}" aria-label="Predvajaj: ${w.t}">${w.w?`<video src="${w.v}.mp4" poster="${w.v}.jpg" muted loop playsinline preload="metadata"></video><span class="zv">▶ Z zvokom</span>`:`<img src="${w.v}.jpg" alt="" loading="lazy"><i class="pl"></i>`}<span class="cap"><b>${w.t}</b><span>${w.s}</span></span></button>`;
+const tileH=(w,i)=>`<button type="button" class="tile${w.lt?" lt":""}" data-i="${i}" aria-label="Predvajaj: ${w.t}">${w.w?`<video src="${w.p||w.v}.mp4" poster="${w.v}.jpg" muted loop playsinline preload="metadata"></video><span class="zv">▶ Z zvokom</span>`:`<img src="${w.v}.jpg" alt="" loading="lazy"><i class="pl"></i>`}<span class="cap"><b>${w.t}</b><span>${w.s}</span></span></button>`;
 grid.innerHTML=works.map((w,i)=>w.w?"":tileH(w,i)).join("");
 const gridW=document.getElementById("gridW");
 gridW.innerHTML=works.map((w,i)=>w.w?tileH(w,i):"").join("");
-const wv=gridW.querySelector("video"),rm=matchMedia("(prefers-reduced-motion: reduce)").matches;let wvIn=false;
-if(wv&&!rm)new IntersectionObserver(es=>{wvIn=es[0].isIntersecting;wvIn&&!dlg.open?wv.play().catch(()=>{}):wv.pause()},{threshold:.25}).observe(wv);
+const wvs=[...gridW.querySelectorAll("video")],rm=matchMedia("(prefers-reduced-motion: reduce)").matches,seen=new Set();
+const wvRun=()=>wvs.forEach(v=>seen.has(v)&&!dlg.open&&!rm?v.play().catch(()=>{}):v.pause());
+if(!rm){const io=new IntersectionObserver(es=>{es.forEach(e=>e.isIntersecting?seen.add(e.target):seen.delete(e.target));wvRun()},{threshold:.25});wvs.forEach(v=>io.observe(v))}
 const dlg=document.getElementById("dlg"),dv=document.getElementById("dv");
-const SW={pr:'<i class="lg pr">Pr</i>Adobe Premiere Pro',ae:'<i class="lg ae">Ae</i>Adobe After Effects'};
+const SW={pr:'<i class="lg pr">Pr</i>Adobe Premiere Pro',ae:'<i class="lg ae">Ae</i>Adobe After Effects',cl:document.querySelector(".pills .cl").outerHTML+"Claude"};
+let hls=null,hlsJs=null;
+const setSrc=w=>{if(hls){hls.destroy();hls=null}
+ dv.poster=w.h?`${w.v}.jpg`:"";
+ if(!w.h){dv.src=`${w.v}.mp4`;return}
+ const u=`${w.v}.m3u8`,nat=()=>{dv.src=u;dv.play().catch(()=>{})};
+ dv.removeAttribute("src");dv.load();
+ hlsJs=hlsJs||new Promise((ok,no)=>{const c=document.createElement("script");c.src="hls.light.min.js";c.onload=ok;c.onerror=no;document.head.append(c)});
+ cur=w;hlsJs.then(()=>{if(cur!==w||!dlg.open)return;if(!Hls.isSupported())return nat();hls=new Hls({maxBufferLength:20});hls.loadSource(u);hls.attachMedia(dv);hls.on(Hls.Events.MANIFEST_PARSED,()=>dv.play().catch(()=>{}))}).catch(()=>{hlsJs=null;nat()})};
+let cur=null;
 const openT=e=>{const b=e.target.closest(".tile");if(!b)return;const w=works[+b.dataset.i];
- dv.src=`${w.v}.mp4`;document.getElementById("ext").href=`${w.v}.mp4`;
+ cur=w;setSrc(w);document.getElementById("ext").href=`${w.v}.mp4`;document.getElementById("ext").style.display=w.h?"none":"";
  document.getElementById("mt").textContent=w.t;document.getElementById("ms").textContent=w.s;
  document.getElementById("mst").innerHTML=w.st.map(x=>`<span>${x}</span>`).join("");
  document.getElementById("msw").innerHTML=w.sw.map(x=>`<span>${SW[x]}</span>`).join("");
- dlg.showModal();dv.play().catch(()=>{})};
+ dlg.classList.toggle("ls",!!w.ls);dlg.showModal();wvRun(); if(!w.h)dv.play().catch(()=>{})};
 grid.addEventListener("click",openT);gridW.addEventListener("click",openT);
-gridW.addEventListener("click",()=>{if(wv)wv.pause()});
 const close=()=>{dv.pause();dlg.close()};
 document.getElementById("x").addEventListener("click",close);
 dlg.addEventListener("click",e=>{if(e.target===dlg)close()});
-dlg.addEventListener("close",()=>{dv.pause();if(wv&&!rm&&wvIn)wv.play().catch(()=>{})});
+dlg.addEventListener("close",()=>{dv.pause();cur=null;if(hls){hls.destroy();hls=null}wvRun()});
 
 const fix=[
  ["Hook","Prva sekunda nima ničesar, kar ustavi scroll.","Svetleč kruh in velik »½« takoj pritegneta pogled."],
